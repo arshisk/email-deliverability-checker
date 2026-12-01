@@ -4,14 +4,27 @@ const button = document.getElementById("check-btn");
 const errorBox = document.getElementById("error");
 const results = document.getElementById("results");
 
-const scoreRing = document.getElementById("score-ring");
+const gauge = document.getElementById("gauge");
 const scoreValue = document.getElementById("score-value");
 const resultDomain = document.getElementById("result-domain");
 const scoreLabel = document.getElementById("score-label");
-const recordsGrid = document.getElementById("records-grid");
+const badgeRow = document.getElementById("badge-row");
+const summaryCard = document.getElementById("summary-card");
 const llmSummary = document.getElementById("llm-summary");
 const llmSource = document.getElementById("llm-source");
 const fixList = document.getElementById("fix-list");
+
+const TIER_COLOR = {
+    good: "#1a9c56",
+    warn: "#b9780a",
+    bad: "#d33a3a"
+};
+
+const TIER_ICON = {
+    good: "✓",
+    warn: "⚠",
+    bad: "✕"
+};
 
 function showError(message) {
     errorBox.textContent = message;
@@ -30,29 +43,37 @@ function scoreTier(score) {
 }
 
 function recordTier(record) {
-    if (record.valid || (record.found && record.valid !== false)) return "good";
-    if (record.found) return "warn";
+    if (record.valid === false) return record.found ? "warn" : "bad";
+    if (record.found) return "good";
     return "bad";
 }
 
-function renderRecordPill(label, record) {
-    const pill = document.createElement("div");
+function recordStatusText(record) {
+    if (!record.found) return "Not found";
+    if (record.valid === false) return "Issue found";
+    return "Valid";
+}
+
+function renderBadge(label, record) {
     const tier = recordTier(record);
+    const badge = document.createElement("span");
 
-    pill.className = `record-pill ${tier}`;
+    badge.className = `badge ${tier}`;
+    badge.textContent = `${TIER_ICON[tier]} ${label}`;
+    badge.title = `${label}: ${recordStatusText(record)}`;
 
-    const labelEl = document.createElement("div");
-    labelEl.className = "label";
-    labelEl.textContent = label;
+    return badge;
+}
 
-    const statusEl = document.createElement("div");
-    statusEl.className = "status";
-    statusEl.textContent = record.found
-        ? (record.valid === false ? "Found (issue)" : "Found")
-        : "Not found";
-
-    pill.append(labelEl, statusEl);
-    return pill;
+async function copyToClipboard(text, btn) {
+    try {
+        await navigator.clipboard.writeText(text);
+        const original = btn.textContent;
+        btn.textContent = "Copied";
+        setTimeout(() => { btn.textContent = original; }, 1500);
+    } catch {
+        // Clipboard API unavailable (e.g. insecure context) - fail silently.
+    }
 }
 
 function renderFix(issue) {
@@ -63,11 +84,11 @@ function renderFix(issue) {
     const issueEl = document.createElement("div");
     issueEl.className = "issue";
     issueEl.textContent = issue.check ? `${issue.check.toUpperCase()}: ${title}` : title;
-
     li.append(issueEl);
 
     if (issue.explanation && issue.explanation !== title) {
         const explanationEl = document.createElement("div");
+        explanationEl.className = "explanation";
         explanationEl.textContent = issue.explanation;
         li.append(explanationEl);
     }
@@ -75,9 +96,20 @@ function renderFix(issue) {
     const suggestion = issue.dns_record_suggestion || issue.fix;
 
     if (suggestion) {
+        const box = document.createElement("div");
+        box.className = "record-box";
+
         const pre = document.createElement("pre");
         pre.textContent = suggestion;
-        li.append(pre);
+
+        const copyBtn = document.createElement("button");
+        copyBtn.type = "button";
+        copyBtn.className = "copy-btn";
+        copyBtn.textContent = "Copy";
+        copyBtn.addEventListener("click", () => copyToClipboard(suggestion, copyBtn));
+
+        box.append(pre, copyBtn);
+        li.append(box);
     }
 
     return li;
@@ -108,21 +140,29 @@ form.addEventListener("submit", async event => {
             return;
         }
 
+        const tier = scoreTier(data.score);
+
         resultDomain.textContent = data.domain;
         scoreValue.textContent = data.score;
-        scoreRing.className = `score-ring ${scoreTier(data.score)}`;
+        gauge.style.setProperty("--pct", data.score);
+        gauge.style.setProperty("--gauge-color", TIER_COLOR[tier]);
         scoreLabel.textContent =
-            data.score >= 80 ? "Well configured" :
+            data.score >= 80 ? "Excellent - well configured" :
             data.score >= 50 ? "Some issues to fix" :
             "Needs attention";
+        scoreLabel.style.color = TIER_COLOR[tier];
 
-        recordsGrid.innerHTML = "";
-        recordsGrid.append(
-            renderRecordPill("MX", data.records.mx),
-            renderRecordPill("SPF", data.records.spf),
-            renderRecordPill("DMARC", data.records.dmarc),
-            renderRecordPill("DKIM", data.records.dkim)
+        badgeRow.innerHTML = "";
+        badgeRow.append(
+            renderBadge("MX", data.records.mx),
+            renderBadge("SPF", data.records.spf),
+            renderBadge("DMARC", data.records.dmarc),
+            renderBadge("DKIM", data.records.dkim)
         );
+
+        const hasIssues = (data.issues || []).length > 0;
+        summaryCard.style.background = hasIssues ? "var(--warn-bg)" : "var(--good-bg)";
+        summaryCard.style.borderColor = hasIssues ? "#f3e3b8" : "#bfe8cf";
 
         llmSummary.textContent = data.explanation?.summary || "No summary available.";
         llmSource.textContent = data.explanation?.source === "llm"
