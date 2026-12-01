@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Email Deliverability Checker</title>
+<link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <h1>Email Deliverability Checker</h1>
+      <p>Check whether a domain is correctly configured to send email (MX, SPF, DMARC, DKIM).</p>
+    </header>
+
+    <form id="check-form" class="check-form">
+      <input
+        id="domain-input"
+        type="text"
+        name="domain"
+        placeholder="example.com"
+        autocomplete="off"
+        spellcheck="false"
+        required
+      />
+      <button type="submit" id="check-btn">Check domain</button>
+    </form>
+
+    <p id="error" class="error" hidden></p>
+
+    <section id="results" class="results" hidden>
+      <div class="score-row">
+        <div id="score-ring" class="score-ring">
+          <span id="score-value">--</span>
+        </div>
+        <div class="score-meta">
+          <h2 id="result-domain"></h2>
+          <p id="score-label"></p>
+        </div>
+      </div>
+
+      <div id="records-grid" class="records-grid"></div>
+
+      <div class="panel">
+        <h3>Summary</h3>
+        <p id="llm-summary"></p>
+        <p id="llm-source" class="muted"></p>
+      </div>
+
+      <div class="panel">
+        <h3>Issues &amp; fixes</h3>
+        <ul id="fix-list" class="fix-list"></ul>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
