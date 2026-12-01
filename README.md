@@ -8,10 +8,11 @@ Enter a domain → the app looks up its MX, SPF, DMARC and DKIM DNS records → 
 ## Features
 
 - Domain validation (regex + length check)
-- MX record lookup
-- SPF record parsing, including recursive `include:`/`redirect=` resolution and the RFC 7208 10-lookup limit
+- MX record lookup, plus best-effort email provider detection from MX hostnames
+- SPF record parsing, including recursive `include:`/`redirect=` resolution, the RFC 7208 10-lookup limit, and a critical flag for a permissive `+all`/bare `all` (allows anyone to spoof the domain)
 - DMARC record parsing and policy check (`none` / `quarantine` / `reject`)
 - DKIM record probing against common selectors
+- BIMI record check (brand logo in supporting inboxes) - informational only, surfaced as an opportunity once DMARC is enforced
 - Deterministic rule-based scoring (0-100) - the score never depends on the LLM
 - Optional LLM-written explanation and fix list (Groq free tier), with a static fallback if the LLM is unavailable, slow, or rate-limited
 - Per-IP rate limiting on the check endpoint
@@ -105,12 +106,13 @@ Rate limited to 20 requests per 15 minutes per IP. Invalid or missing domains re
 ## Project structure
 
 ```
-server.js          - Express app, routes, rate limiting
-lib/validate.js     - domain validation
-lib/dnsChecks.js    - MX / SPF / DMARC / DKIM lookups
-lib/scoring.js      - deterministic rule-based scoring
-lib/llm.js          - Groq call with prompt-injection protection + fallback
-public/             - single-page frontend
+server.js             - Express app, routes, rate limiting
+lib/validate.js        - domain validation
+lib/dnsChecks.js       - MX / SPF / DMARC / DKIM / BIMI lookups
+lib/scoring.js         - deterministic rule-based scoring
+lib/llm.js             - Groq call with prompt-injection protection + fallback
+lib/providerDetect.js  - best-effort email provider detection from MX hostnames
+public/                - single-page frontend
 ```
 
 ## Out of scope (by design)

@@ -5,9 +5,10 @@ const express = require("express");
 const rateLimit = require("express-rate-limit");
 
 const { isValidDomain } = require("./lib/validate");
-const { checkMX, checkSPF, checkDMARC, checkDKIM } = require("./lib/dnsChecks");
+const { checkMX, checkSPF, checkDMARC, checkDKIM, checkBIMI } = require("./lib/dnsChecks");
 const { scoreResults } = require("./lib/scoring");
 const { explainResults } = require("./lib/llm");
+const { detectProvider } = require("./lib/providerDetect");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -42,14 +43,16 @@ app.post("/api/check", checkLimiter, async (req, res) => {
             });
         }
 
-        const [mx, spf, dmarc, dkim] = await Promise.all([
+        const [mx, spf, dmarc, dkim, bimi] = await Promise.all([
             checkMX(cleanDomain),
             checkSPF(cleanDomain),
             checkDMARC(cleanDomain),
-            checkDKIM(cleanDomain)
+            checkDKIM(cleanDomain),
+            checkBIMI(cleanDomain)
         ]);
 
-        const { score, issues } = scoreResults({ mx, spf, dmarc, dkim });
+        const { score, issues } = scoreResults({ mx, spf, dmarc, dkim, bimi });
+        const provider = detectProvider(mx.records);
 
         const explanation = await explainResults({
             domain: cleanDomain,
@@ -58,13 +61,15 @@ app.post("/api/check", checkLimiter, async (req, res) => {
             mx,
             spf,
             dmarc,
-            dkim
+            dkim,
+            bimi
         });
 
         res.json({
             domain: cleanDomain,
             score,
-            records: { mx, spf, dmarc, dkim },
+            provider,
+            records: { mx, spf, dmarc, dkim, bimi },
             issues,
             explanation
         });

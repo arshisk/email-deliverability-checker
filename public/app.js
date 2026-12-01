@@ -8,6 +8,7 @@ const gauge = document.getElementById("gauge");
 const scoreValue = document.getElementById("score-value");
 const resultDomain = document.getElementById("result-domain");
 const scoreLabel = document.getElementById("score-label");
+const providerLabel = document.getElementById("provider-label");
 const badgeRow = document.getElementById("badge-row");
 const summaryCard = document.getElementById("summary-card");
 const llmSummary = document.getElementById("llm-summary");
@@ -42,25 +43,25 @@ function scoreTier(score) {
     return "bad";
 }
 
-function recordTier(record) {
-    if (record.valid === false) return record.found ? "warn" : "bad";
+function recordTier(record, optional) {
+    if (record.valid === false) return record.found ? "warn" : (optional ? "warn" : "bad");
     if (record.found) return "good";
-    return "bad";
+    return optional ? "warn" : "bad";
 }
 
-function recordStatusText(record) {
-    if (!record.found) return "Not found";
+function recordStatusText(record, optional) {
+    if (!record.found) return optional ? "Not set up (optional)" : "Not found";
     if (record.valid === false) return "Issue found";
     return "Valid";
 }
 
-function renderBadge(label, record) {
-    const tier = recordTier(record);
+function renderBadge(label, record, optional = false) {
+    const tier = recordTier(record, optional);
     const badge = document.createElement("span");
 
     badge.className = `badge ${tier}`;
     badge.textContent = `${TIER_ICON[tier]} ${label}`;
-    badge.title = `${label}: ${recordStatusText(record)}`;
+    badge.title = `${label}: ${recordStatusText(record, optional)}`;
 
     return badge;
 }
@@ -152,12 +153,20 @@ form.addEventListener("submit", async event => {
             "Needs attention";
         scoreLabel.style.color = TIER_COLOR[tier];
 
+        if (data.provider) {
+            providerLabel.textContent = `Detected: ${data.provider}`;
+            providerLabel.hidden = false;
+        } else {
+            providerLabel.hidden = true;
+        }
+
         badgeRow.innerHTML = "";
         badgeRow.append(
             renderBadge("MX", data.records.mx),
             renderBadge("SPF", data.records.spf),
             renderBadge("DMARC", data.records.dmarc),
-            renderBadge("DKIM", data.records.dkim)
+            renderBadge("DKIM", data.records.dkim),
+            renderBadge("BIMI", data.records.bimi, true)
         );
 
         const hasIssues = (data.issues || []).length > 0;
